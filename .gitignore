@@ -1,0 +1,5 @@
+art/raw/
+art/log/
+.claude/
+node_modules/
+*.log
