@@ -1,0 +1,4 @@
+{
+ "prompt": "Materials sheet, landscape 1536x1024, exactly 6 separate objects in a tidy grid of 3 columns by 2 rows, each centred in its cell. Row 1: a low wide mound of coarse white sea salt crystals, side view; a heap of six chunky pieces of peeled fresh turmeric root, vivid orange flesh, side view; a heap of small finely chopped turmeric bits, vivid orange, side view. Row 2: a smooth mound of moist ground turmeric paste, deep golden orange, side view; a tapered natural cork stopper with fine pores, side view; a small pile of white porous boiling chips, side view. Photorealistic studio product photograph look, soft key light from the upper left, gentle rim light, crisp detail, true material textures. Background must be genuinely transparent (real alpha channel), no floor, no cast shadow, no text, no labels. Every object fully visible with generous empty space around it, never touching its neighbours or the image edges.",
+ "noref": true
+}

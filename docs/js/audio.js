@@ -1,8 +1,8 @@
-/* เสียงสังเคราะห์ด้วย WebAudio ไม่ต้องใช้ไฟล์เสียง */
+/* เสียงเอฟเฟกต์และดนตรีสังเคราะห์ด้วย WebAudio  เสียงพากย์เป็นไฟล์ใน voice/ */
 (function(){
 let ac,master,mus,timer=0,step=0,next=0,song=null; const A=window.Snd={muted:false};
 A.init=function(){ if(ac){ if(ac.state==='suspended') ac.resume().catch(()=>{}); return; } try{ ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=A.muted?0:.5; master.connect(ac.destination); mus=ac.createGain(); mus.gain.value=.2; mus.connect(master); if(song!==null) A.music(song); }catch(e){ ac=null } };
-A.mute=function(m){ A.muted=m; if(master) master.gain.value=m?0:.5; };
+A.mute=function(m){ A.muted=m; if(m) A.hush(); if(master) master.gain.value=m?0:.5; };
 function tone(f,t,d,type,v,out,f2){ const o=ac.createOscillator(),g=ac.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+d); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.012); g.gain.exponentialRampToValueAtTime(.0008,t+d); o.connect(g); g.connect(out||master); o.start(t); o.stop(t+d+.02); }
 function noise(t,d,v,fq){ const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),c=b.getChannelData(0); for(let i=0;i<c.length;i++) c[i]=(Math.random()*2-1)*(1-i/c.length); n.buffer=b; const f=ac.createBiquadFilter(),g=ac.createGain(); f.type='lowpass'; f.frequency.value=fq; g.gain.value=v; n.connect(f); f.connect(g); g.connect(master); n.start(t); }
 const X={ jump:t=>tone(320,t,.16,'square',.1,0,620), jump2:t=>tone(480,t,.16,'square',.1,0,920), shoot:t=>tone(900,t,.1,'sine',.16,0,400), coin:t=>{tone(988,t,.07,'square',.08);tone(1319,t+.06,.16,'square',.08)}, hurt:t=>{tone(300,t,.25,'sawtooth',.15,0,90);noise(t,.15,.2,900)},
@@ -10,6 +10,16 @@ const X={ jump:t=>tone(320,t,.16,'square',.1,0,620), jump2:t=>tone(480,t,.16,'sq
  spring:t=>tone(200,t,.3,'triangle',.3,0,900), lever:t=>{noise(t,.08,.3,2000);tone(160,t,.2,'square',.12)}, sun:t=>tone(400,t,1.2,'sine',.15,0,1600), dissolve:t=>noise(t,.18,.25,3000), no:t=>tone(180,t,.2,'square',.12,0,120), swap:t=>tone(700,t,.12,'triangle',.2,0,1000), splash:t=>noise(t,.4,.35,1200), portal:t=>[392,523,659,784,1047].forEach((f,i)=>tone(f,t+i*.08,.4,'sine',.18)),
  orb:t=>[880,1108,1318].forEach((f,i)=>tone(f,t+i*.06,.3,'sine',.15)), roar:t=>{tone(110,t,.35,'sawtooth',.12,0,60)}, rise:t=>noise(t,.2,.3,500), beam:t=>{tone(300,t,.6,'sawtooth',.14,0,1800);noise(t,.5,.2,4000)}, bossdie:t=>{for(let i=0;i<6;i++){noise(t+i*.22,.25,.35,1500-i*150);tone(400-i*40,t+i*.22,.25,'square',.1,0,80)}},
  ok:t=>[659,880,1319].forEach((f,i)=>tone(f,t+i*.07,.22,'triangle',.24)), bad:t=>{tone(220,t,.18,'square',.12);tone(175,t+.15,.28,'square',.12)}, click:t=>tone(700,t,.05,'triangle',.14), talk:t=>tone(420+Math.random()*160,t,.04,'triangle',.07), win:t=>[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,t+i*.11,.3,'triangle',.24)) };
+/* ---------- เสียงพากย์: เล่นทีละคลิป คลิปใหม่ตัดคลิปเก่า และหรี่ดนตรีขณะพูด ---------- */
+let vo=null, tok=0; const buf={}; try{ A.voice=localStorage.getItem('sepquest.voice')!=='0' }catch(e){ A.voice=true }
+A.has=id=>!!(window.VLIST&&VLIST[id]); A.now=null;
+const bytes=id=>buf[id]=buf[id]||(async()=>{ const d=window.VDATA&&VDATA[id]; if(d){ const s=atob(d), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u.buffer } const r=await fetch(`voice/${id}.mp3`); if(!r.ok) throw Error('ไม่มีเสียง '+id); return r.arrayBuffer() })().catch(e=>{ delete buf[id]; throw e });
+const decode=b=>new Promise((y,n)=>{ const p=ac.decodeAudioData(b.slice(0),y,n); p&&p.catch&&p.catch(n) }); // Safari รุ่นเก่ารับแบบ callback เท่านั้น
+const duck=on=>{ if(!mus) return; const t=ac.currentTime; mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(on?.05:.2,t,.12) };
+A.hush=()=>{ tok++; A.now=null; if(vo){ const v=vo; vo=null; try{ v.onended=null; v.stop() }catch(e){} } if(ac) duck(false) };
+A.pre=(...ids)=>{ if(A.voice&&!A.muted) ids.forEach(i=>A.has(i)&&bytes(i).catch(()=>{})) };
+A.say=async id=>{ A.hush(); if(!ac||A.muted||!A.voice||!A.has(id)) return false; const my=tok; A.now=id; try{ const b=await decode(await bytes(id)); if(my!==tok) return false; const n=ac.createBufferSource(), g=ac.createGain(); n.buffer=b; g.gain.value=1; n.connect(g); g.connect(ac.destination); vo=n; duck(true); (window.SAID=window.SAID||[]).push(id); return await new Promise(r=>{ n.onended=()=>{ if(my===tok){ vo=null; A.now=null; duck(false) } r(my===tok) }; n.start() }) }catch(e){ if(my===tok) A.now=null; return false } };
+A.setVoice=on=>{ A.voice=on; try{ localStorage.setItem('sepquest.voice',on?'1':'0') }catch(e){} if(!on) A.hush() };
 A.play=n=>{ if(ac&&!A.muted&&X[n]) X[n](ac.currentTime) };
 // เพลง: [จังหวะ, โน้ตฐาน, สเกล, คอร์ด, ชนิดคลื่น]
 const S={ title:[96,60,[0,2,4,7,9],[0,-3,-5,2],'triangle'], 0:[112,62,[0,2,4,7,9],[0,5,-3,-5],'triangle'], 1:[92,57,[0,3,5,7,10],[0,-4,3,-2],'sine'], 2:[124,52,[0,3,5,7,10],[0,3,-2,5],'square'], 3:[108,64,[0,2,4,7,11],[0,-3,5,-5],'triangle'], 4:[116,55,[0,2,4,7,9],[0,-3,5,7],'triangle'], 5:[126,50,[0,2,3,7,8],[0,-4,-2,-5],'square'], boss:[144,45,[0,3,5,6,7,10],[0,0,3,-2],'sawtooth'], lab:[88,65,[0,2,4,7,9],[0,-3,-7,-5],'sine'] };
